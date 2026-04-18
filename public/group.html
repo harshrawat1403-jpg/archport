@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Group – Archport</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links">
+    <a href="explore.html">Explore</a>
+    <a href="groups.html">← Groups</a>
+  </div>
+  <div class="nav-right" id="navUserSlot"></div>
+</nav>
+
+<div class="page">
+  <div id="groupContainer"><div class="spinner"></div></div>
+</div>
+
+<div id="toast"></div>
+<footer>Built for architects, by architects. &nbsp;·&nbsp; <em>Archport</em> v2</footer>
+<script src="script.js"></script>
+<script>
+  const groupId = new URLSearchParams(location.search).get("id");
+  if (!groupId) document.getElementById("groupContainer").innerHTML = emptyState("No group specified.");
+  else loadGroup();
+
+  let _group;
+
+  async function loadGroup() {
+    const c = document.getElementById("groupContainer");
+    try {
+      _group = await api("GET", `/groups/${groupId}`);
+      const me = getUser();
+      renderGroup(_group, me);
+    } catch(e) { c.innerHTML = emptyState("Could not load group."); }
+  }
+
+  function renderGroup(g, me) {
+    const isMember = g.isMember;
+    const posts = [...(g.posts||[])].reverse();
+    const postFeed = posts.map(p=>`
+      <div class="group-post">
+        ${avatarHtml(p.userAvatar, p.userName)}
+        <div style="flex:1">
+          <div style="font-size:.78rem;color:var(--accent);font-weight:600;margin-bottom:.2rem">${escapeHtml(p.userName)} <span style="color:var(--text-low);font-weight:400">${timeAgo(p.createdAt)}</span></div>
+          <div style="font-size:.9rem;color:var(--text-hi);white-space:pre-wrap">${escapeHtml(p.text)}</div>
+        </div>
+      </div>`).join("") || `<p style="color:var(--text-low);font-size:.85rem">No posts yet. Be the first to post!</p>`;
+
+    document.getElementById("groupContainer").innerHTML = `
+      <div style="margin-bottom:1.5rem">
+        <h2 style="margin-bottom:.4rem">${escapeHtml(g.name)}</h2>
+        <p style="font-size:.9rem;color:var(--text);margin-bottom:1rem">${escapeHtml(g.description||"")}</p>
+        <div style="display:flex;gap:1rem;font-size:.82rem;color:var(--text-low);margin-bottom:1rem">
+          <span>👥 <strong style="color:var(--text-hi)" id="memberCount">${(g.members||[]).length}</strong> members</span>
+          <span>📅 Created ${formatDate(g.createdAt)}</span>
+        </div>
+        <button class="btn ${isMember?"btn-outline":"btn-primary"} btn-sm" id="joinBtn" onclick="toggleJoin()">
+          ${isMember ? "Leave Group" : "Join Group"}
+        </button>
+      </div>
+
+      <div class="group-detail-layout">
+        <div>
+          <div class="section-header"><h2 style="font-size:1rem">Feed</h2></div>
+          ${me && isMember ? `
+          <div style="display:flex;gap:.7rem;margin-bottom:1.2rem">
+            <textarea id="postInput" rows="2" placeholder="Share something with the group…" style="flex:1;background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:.7rem 1rem;color:var(--text-hi);font-family:Satoshi,sans-serif;font-size:.9rem;outline:none;resize:none"></textarea>
+            <button class="btn btn-primary btn-sm" style="align-self:flex-end" onclick="submitPost()">Post</button>
+          </div>` : me ? `<p style="font-size:.82rem;color:var(--text-low);margin-bottom:1rem">Join the group to post.</p>` : `<p style="font-size:.82rem;color:var(--text-low);margin-bottom:1rem"><a href="login.html">Login</a> to participate.</p>`}
+          <div class="group-feed" id="groupFeed">${postFeed}</div>
+        </div>
+        <div>
+          <div style="background:var(--bg-1);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.2rem">
+            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-low);margin-bottom:.8rem">About</div>
+            <p style="font-size:.85rem">${escapeHtml(g.description||"No description provided.")}</p>
+            <div style="margin-top:1rem;font-size:.82rem;color:var(--text-low)">
+              <div>Members: <strong style="color:var(--text-hi)" id="memberCountSidebar">${(g.members||[]).length}</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  async function toggleJoin() {
+    if (!getToken()) { window.location.href = "login.html"; return; }
+    try {
+      const data = await api("POST", `/groups/${groupId}/join`);
+      _group.isMember = data.isMember;
+      const btn = document.getElementById("joinBtn");
+      if (btn) { btn.textContent = data.isMember ? "Leave Group" : "Join Group"; btn.className = `btn ${data.isMember?"btn-outline":"btn-primary"} btn-sm`; }
+      const mc = document.getElementById("memberCount");
+      if (mc) mc.textContent = data.memberCount;
+      const mcs = document.getElementById("memberCountSidebar");
+      if (mcs) mcs.textContent = data.memberCount;
+      showToast(data.isMember ? "Joined!" : "Left group", "success");
+      // Show/hide post area
+      if (data.isMember) loadGroup();
+    } catch(e) { showToast(e.message,"error"); }
+  }
+
+  async function submitPost() {
+    const input = document.getElementById("postInput");
+    const text  = input ? input.value.trim() : "";
+    if (!text) { showToast("Write something first","error"); return; }
+    try {
+      const post = await api("POST", `/groups/${groupId}/post`, { text });
+      const feed = document.getElementById("groupFeed");
+      const el = document.createElement("div");
+      el.className = "group-post";
+      el.innerHTML = `
+        ${avatarHtml(post.userAvatar, post.userName)}
+        <div style="flex:1">
+          <div style="font-size:.78rem;color:var(--accent);font-weight:600;margin-bottom:.2rem">${escapeHtml(post.userName)} <span style="color:var(--text-low);font-weight:400">just now</span></div>
+          <div style="font-size:.9rem;color:var(--text-hi);white-space:pre-wrap">${escapeHtml(post.text)}</div>
+        </div>`;
+      // Remove placeholder
+      const placeholder = feed.querySelector("p");
+      if (placeholder) placeholder.remove();
+      feed.prepend(el);
+      input.value = "";
+      showToast("Posted!", "success");
+    } catch(e) { showToast(e.message,"error"); }
+  }
+</script>
+</body>
+</html>

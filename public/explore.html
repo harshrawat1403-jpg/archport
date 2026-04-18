@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Explore – Archport</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links">
+    <a href="explore.html" class="active">Explore</a>
+    <a href="groups.html">Groups</a>
+  </div>
+  <div class="nav-right" id="navUserSlot"></div>
+</nav>
+
+<div class="page">
+
+  <!-- Search & Filter Bar -->
+  <div class="explore-header">
+    <div class="search-bar">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search projects, architects, tags…"
+        oninput="debounceSearch()"
+        onkeydown="if(event.key==='Enter') doSearch()"
+      />
+      <button class="btn btn-primary btn-sm" onclick="doSearch()">Search</button>
+    </div>
+
+    <div class="filter-row">
+      <div class="filter-group">
+        <span class="filter-label">Sort:</span>
+        <div class="filter-pills" id="sortPills">
+          <button class="pill active" data-sort="" onclick="setSort(this,'')">Latest</button>
+          <button class="pill" data-sort="liked" onclick="setSort(this,'liked')">Most Liked</button>
+          <button class="pill" data-sort="rated" onclick="setSort(this,'rated')">Top Rated</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Tag:</span>
+        <div class="filter-pills" id="tagPills">
+          <button class="pill active" data-tag="" onclick="setTag(this,'')">All</button>
+          <button class="pill" data-tag="residential" onclick="setTag(this,'residential')">Residential</button>
+          <button class="pill" data-tag="urban" onclick="setTag(this,'urban')">Urban</button>
+          <button class="pill" data-tag="sustainable" onclick="setTag(this,'sustainable')">Sustainable</button>
+          <button class="pill" data-tag="interior" onclick="setTag(this,'interior')">Interior</button>
+          <button class="pill" data-tag="commercial" onclick="setTag(this,'commercial')">Commercial</button>
+          <button class="pill" data-tag="AutoCAD" onclick="setTag(this,'AutoCAD')">AutoCAD</button>
+          <button class="pill" data-tag="Revit" onclick="setTag(this,'Revit')">Revit</button>
+          <button class="pill" data-tag="SketchUp" onclick="setTag(this,'SketchUp')">SketchUp</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="section-header" style="margin-top:1.5rem">
+    <h2>Projects</h2>
+    <span class="section-meta" id="resultCount"></span>
+  </div>
+  <div id="exploreContainer"><div class="spinner"></div></div>
+
+</div>
+
+<!-- Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">Preview</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<footer>Built for architects, by architects. &nbsp;·&nbsp; <em>Archport</em> v2</footer>
+
+<script src="script.js"></script>
+<script>
+  let _sort = "";
+  let _tag  = "";
+  let _q    = "";
+  let _debounceTimer = null;
+
+  // Initial load
+  doSearch();
+
+  function debounceSearch() {
+    clearTimeout(_debounceTimer);
+    _debounceTimer = setTimeout(doSearch, 400);
+  }
+
+  function setSort(btn, val) {
+    _sort = val;
+    document.querySelectorAll("#sortPills .pill").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    doSearch();
+  }
+
+  function setTag(btn, val) {
+    _tag = val;
+    document.querySelectorAll("#tagPills .pill").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    doSearch();
+  }
+
+  async function doSearch() {
+    _q = document.getElementById("searchInput").value.trim();
+    const c = document.getElementById("exploreContainer");
+    c.innerHTML = '<div class="spinner"></div>';
+    try {
+      const params = new URLSearchParams();
+      if (_q)    params.set("q",    _q);
+      if (_tag)  params.set("tag",  _tag);
+      if (_sort) params.set("sort", _sort);
+      const projects = await api("GET", "/projects?" + params.toString());
+      const count = document.getElementById("resultCount");
+      if (count) count.textContent = projects.length + " result" + (projects.length !== 1 ? "s" : "");
+      if (!projects.length) {
+        c.innerHTML = emptyState("No projects found. Try a different search or filter.");
+        return;
+      }
+      c.innerHTML = `<div class="projects-grid">${projects.map(p => projectCard(p)).join("")}</div>`;
+    } catch(e) {
+      c.innerHTML = emptyState("Could not load projects. Is the server running?");
+    }
+  }
+</script>
+</body>
+</html>

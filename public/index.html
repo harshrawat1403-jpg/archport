@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Archport – Portfolio for Architects</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links">
+    <a href="explore.html">Explore</a>
+    <a href="groups.html">Groups</a>
+  </div>
+  <div class="nav-right" id="navUserSlot"></div>
+</nav>
+
+<div class="page-hero">
+  <h1>Where Architects<br/>Showcase Their Vision</h1>
+  <p>Upload projects, discover inspiring work, follow architects, and build your presence — all in one place.</p>
+  <div class="hero-actions" id="heroActions">
+    <a href="login.html" class="btn btn-primary">Get Started →</a>
+    <a href="explore.html" class="btn btn-outline">Explore Projects</a>
+  </div>
+</div>
+
+<div class="page">
+  <!-- Trending -->
+  <div style="margin-bottom:3rem">
+    <div class="section-header">
+      <h2>Trending</h2>
+      <a href="explore.html" style="font-size:.82rem;color:var(--text-low)">View all →</a>
+    </div>
+    <div id="trendingContainer"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<footer>Built for architects, by architects. &nbsp;·&nbsp; <em>Archport</em> v2</footer>
+<div id="toast"></div>
+
+<!-- Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">Preview</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  const u = getUser();
+  if (u) {
+    document.getElementById("heroActions").innerHTML = `
+      <a href="portfolio.html" class="btn btn-primary">My Portfolio →</a>
+      <a href="explore.html" class="btn btn-outline">Explore</a>`;
+  }
+
+  (async function loadTrending() {
+    const c = document.getElementById("trendingContainer");
+    try {
+      const projects = await api("GET", "/trending");
+      if (!projects.length) { c.innerHTML = emptyState("No projects yet. Be the first to upload!"); return; }
+      c.innerHTML = `<div class="trending-strip">${projects.map(p => projectCard(p)).join("")}</div>`;
+    } catch(e) { c.innerHTML = emptyState("Could not load trending projects."); }
+  })();
+</script>
+</body>
+</html>

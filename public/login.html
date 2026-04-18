@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Login – Archport</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links"><a href="explore.html">Explore</a></div>
+</nav>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">Arch<em>port</em></div>
+    <p class="auth-sub">The platform for architectural work</p>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Login</div>
+      <div class="auth-tab"        onclick="switchTab('signup')">Sign Up</div>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="auth-section active" id="loginSection">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password"/>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:.4rem" onclick="doLogin()">Login →</button>
+    </div>
+
+    <!-- SIGNUP -->
+    <div class="auth-section" id="signupSection">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="signupName" placeholder="Harsh Verma"/>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="signupEmail" placeholder="you@example.com"/>
+      </div>
+      <div class="form-group">
+        <label>Password (6+ characters)</label>
+        <input type="password" id="signupPassword" placeholder="••••••••"/>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:.4rem" onclick="doSignup()">Create Account →</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="script.js"></script>
+<script>
+  if (getToken()) window.location.href = "portfolio.html";
+
+  function switchTab(tab) {
+    document.querySelectorAll(".auth-tab").forEach((t,i) => t.classList.toggle("active", (i===0&&tab==="login")||(i===1&&tab==="signup")));
+    document.getElementById("loginSection").classList.toggle("active",  tab==="login");
+    document.getElementById("signupSection").classList.toggle("active", tab==="signup");
+  }
+
+  async function doLogin() {
+    const email    = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+    if (!email||!password) { showToast("Fill all fields","error"); return; }
+    try {
+      const data = await api("POST","/login",{email,password});
+      saveAuth(data.token, data.user);
+      window.location.href = "portfolio.html";
+    } catch(e) { showToast(e.message,"error"); }
+  }
+
+  async function doSignup() {
+    const name     = document.getElementById("signupName").value.trim();
+    const email    = document.getElementById("signupEmail").value.trim();
+    const password = document.getElementById("signupPassword").value;
+    if (!name||!email||!password) { showToast("Fill all fields","error"); return; }
+    try {
+      const data = await api("POST","/signup",{name,email,password});
+      saveAuth(data.token, data.user);
+      window.location.href = "portfolio.html";
+    } catch(e) { showToast(e.message,"error"); }
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key==="Enter") {
+      if (document.getElementById("loginSection").classList.contains("active")) doLogin();
+      else doSignup();
+    }
+  });
+</script>
+</body>
+</html>

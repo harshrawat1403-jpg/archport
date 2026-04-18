@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Groups – Archport</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links">
+    <a href="explore.html">Explore</a>
+    <a href="groups.html" class="active">Groups</a>
+  </div>
+  <div class="nav-right" id="navUserSlot"></div>
+</nav>
+
+<div class="page">
+  <div class="section-header">
+    <h2>Groups</h2>
+    <button class="btn btn-primary btn-sm" onclick="openCreateGroup()">+ Create Group</button>
+  </div>
+  <div id="groupsContainer"><div class="spinner"></div></div>
+</div>
+
+<!-- Create Group Modal -->
+<div class="modal-overlay" id="createGroupModal">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <h3>Create Group</h3>
+      <button class="modal-close" onclick="closeCreateGroup()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>Group Name *</label><input type="text" id="groupName" placeholder="e.g. B.Arch VNIT 2026"/></div>
+      <div class="form-group"><label>Description</label><textarea id="groupDesc" rows="3" placeholder="What is this group about?"></textarea></div>
+      <button class="btn btn-primary" onclick="createGroup()">Create Group</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<footer>Built for architects, by architects. &nbsp;·&nbsp; <em>Archport</em> v2</footer>
+<script src="script.js"></script>
+<script>
+  loadGroups();
+  async function loadGroups() {
+    const c = document.getElementById("groupsContainer");
+    try {
+      const groups = await api("GET", "/groups");
+      c.innerHTML = groups.length
+        ? `<div class="groups-grid">${groups.map(g=>`
+            <div class="group-card" onclick="window.location.href='group.html?id=${g._id}'">
+              <h3>${escapeHtml(g.name)}</h3>
+              <p>${escapeHtml(g.description||"No description.")}</p>
+              <div class="group-card-meta">
+                <span>👥 ${g.memberCount} members</span>
+                <span>💬 ${g.postCount} posts</span>
+              </div>
+            </div>`).join("")}</div>`
+        : emptyState("No groups yet. Create the first one!");
+    } catch(e) { c.innerHTML = emptyState("Could not load groups."); }
+  }
+
+  function openCreateGroup() {
+    if (!getToken()) { window.location.href = "login.html"; return; }
+    document.getElementById("createGroupModal").classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function closeCreateGroup() {
+    document.getElementById("createGroupModal").classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  document.getElementById("createGroupModal").addEventListener("click", e => {
+    if (e.target===document.getElementById("createGroupModal")) closeCreateGroup();
+  });
+
+  async function createGroup() {
+    const name = document.getElementById("groupName").value.trim();
+    const description = document.getElementById("groupDesc").value.trim();
+    if (!name) { showToast("Group name required","error"); return; }
+    try {
+      const g = await api("POST", "/groups", { name, description });
+      showToast("Group created!", "success");
+      closeCreateGroup();
+      window.location.href = `group.html?id=${g._id}`;
+    } catch(e) { showToast(e.message,"error"); }
+  }
+</script>
+</body>
+</html>

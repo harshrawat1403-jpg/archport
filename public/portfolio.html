@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>My Portfolio – Archport</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links">
+    <a href="portfolio.html" class="active">Portfolio</a>
+    <a href="explore.html">Explore</a>
+    <a href="groups.html">Groups</a>
+  </div>
+  <div class="nav-right" id="navUserSlot"></div>
+</nav>
+
+<div class="page">
+
+  <!-- Upload Panel -->
+  <div class="upload-panel" id="uploadPanel">
+    <div class="upload-panel-header">
+      <h3>Upload New Project</h3>
+      <button class="btn btn-ghost btn-sm" onclick="toggleUploadPanel()" id="toggleUploadBtn">Collapse ▲</button>
+    </div>
+    <div id="uploadForm">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Project Title *</label>
+          <input type="text" id="projTitle" placeholder="e.g. Urban Housing Complex"/>
+        </div>
+        <div class="form-group">
+          <label>Tags (comma separated)</label>
+          <input type="text" id="projTags" placeholder="residential, AutoCAD, sustainable"/>
+          <div class="tags-hint">e.g. residential, Revit, urban design</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="projDesc" rows="2" placeholder="Brief description of your project…"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Work Notes / Process Notes</label>
+        <textarea id="projNotes" rows="2" placeholder="Tools used, design process, challenges faced…"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Project File * (PDF, image, DWG, ZIP, etc.)</label>
+        <input type="file" id="projFile"/>
+      </div>
+      <button class="btn btn-primary" onclick="uploadProject()" id="uploadBtn">Upload Project</button>
+    </div>
+  </div>
+
+  <!-- Portfolio -->
+  <div class="section-header">
+    <h2>My Projects</h2>
+    <span class="section-meta" id="projCount"></span>
+  </div>
+  <div id="projectsContainer"><div class="spinner"></div></div>
+
+</div>
+
+<div id="toast"></div>
+<!-- Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">Preview</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<footer>Built for architects, by architects. &nbsp;·&nbsp; <em>Archport</em> v2</footer>
+<script src="script.js"></script>
+<script>
+  requireAuth();
+  loadPortfolio();
+
+  function toggleUploadPanel() {
+    const form = document.getElementById("uploadForm");
+    const btn  = document.getElementById("toggleUploadBtn");
+    const hidden = form.style.display === "none";
+    form.style.display = hidden ? "" : "none";
+    btn.textContent = hidden ? "Collapse ▲" : "Expand ▼";
+  }
+
+  async function uploadProject() {
+    const title = document.getElementById("projTitle").value.trim();
+    const file  = document.getElementById("projFile").files[0];
+    if (!title || !file) { showToast("Title and file are required.", "error"); return; }
+    const fd = new FormData();
+    fd.append("title",        title);
+    fd.append("description",  document.getElementById("projDesc").value);
+    fd.append("tags",         document.getElementById("projTags").value);
+    fd.append("workNotes",    document.getElementById("projNotes").value);
+    fd.append("projectFile",  file);
+    const btn = document.getElementById("uploadBtn");
+    btn.disabled = true; btn.textContent = "Uploading…";
+    try {
+      await api("POST", "/projects", fd, true);
+      showToast("Project uploaded!", "success");
+      document.getElementById("projTitle").value = "";
+      document.getElementById("projDesc").value  = "";
+      document.getElementById("projTags").value  = "";
+      document.getElementById("projNotes").value = "";
+      document.getElementById("projFile").value  = "";
+      loadPortfolio();
+    } catch(e) { showToast(e.message, "error"); }
+    finally    { btn.disabled = false; btn.textContent = "Upload Project"; }
+  }
+
+  async function loadPortfolio() {
+    const user = getUser();
+    const c = document.getElementById("projectsContainer");
+    c.innerHTML = '<div class="spinner"></div>';
+    try {
+      const projects = await api("GET", `/projects?author=${user._id}`);
+      document.getElementById("projCount").textContent =
+        projects.length + " project" + (projects.length !== 1 ? "s" : "");
+      c.innerHTML = projects.length
+        ? `<div class="projects-grid">${projects.map(p => projectCard(p)).join("")}</div>`
+        : emptyState("No projects yet. Upload your first one above.");
+    } catch(e) { c.innerHTML = emptyState("Could not load projects."); }
+  }
+</script>
+</body>
+</html>

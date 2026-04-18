@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Profile – Archport</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav>
+  <a href="index.html" class="nav-logo">Arch<em>port</em></a>
+  <div class="nav-links">
+    <a href="explore.html">Explore</a>
+    <a href="groups.html">Groups</a>
+  </div>
+  <div class="nav-right" id="navUserSlot"></div>
+</nav>
+
+<div class="page">
+  <div id="profileContainer"><div class="spinner"></div></div>
+
+  <!-- Edit Profile Modal -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-box" style="max-width:500px">
+      <div class="modal-header">
+        <h3>Edit Profile</h3>
+        <button class="modal-close" onclick="closeEditModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label>Display Name</label><input type="text" id="editName"/></div>
+        <div class="form-group"><label>Bio</label><textarea id="editBio" rows="3"></textarea></div>
+        <div class="form-group"><label>Location</label><input type="text" id="editLocation" placeholder="Nagpur, India"/></div>
+        <div class="form-group"><label>Website</label><input type="text" id="editWebsite" placeholder="https://…"/></div>
+        <div class="form-group"><label>Profile Photo</label><input type="file" id="editAvatar" accept="image/*"/></div>
+        <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">Preview</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<footer>Built for architects, by architects. &nbsp;·&nbsp; <em>Archport</em> v2</footer>
+
+<script src="script.js"></script>
+<script>
+  const urlParams = new URLSearchParams(location.search);
+  const profileId = urlParams.get("id");
+  const me = getUser();
+  const isOwn = me && profileId === me._id;
+
+  if (!profileId) { document.getElementById("profileContainer").innerHTML = emptyState("No user specified."); }
+  else loadProfile();
+
+  async function loadProfile() {
+    const c = document.getElementById("profileContainer");
+    try {
+      const { user, projects } = await api("GET", `/users/${profileId}`);
+      const av = user.avatar
+        ? `<img src="/uploads/${user.avatar}" class="profile-avatar" alt="${escapeHtml(user.name)}"/>`
+        : `<div class="profile-avatar">${(user.name||"?")[0].toUpperCase()}</div>`;
+
+      const isFollowing = me && (user.followers||[]).some(f => f === me._id || f.toString?.() === me._id);
+      const followBtn = (!isOwn && me) ? `
+        <button class="btn btn-outline btn-sm" id="followBtn" onclick="toggleFollow('${user._id}')">
+          ${isFollowing ? "Unfollow" : "Follow"}
+        </button>` : "";
+      const editBtn = isOwn ? `<button class="btn btn-outline btn-sm" onclick="openEditModal()">Edit Profile</button>` : "";
+
+      c.innerHTML = `
+        <div class="profile-header">
+          <div class="profile-avatar-wrap">${av}</div>
+          <div class="profile-info">
+            <h2>${escapeHtml(user.name)}</h2>
+            ${user.bio ? `<p class="profile-bio">${escapeHtml(user.bio)}</p>` : ""}
+            <div class="profile-meta">
+              ${user.location ? `<span class="profile-meta-item">📍 ${escapeHtml(user.location)}</span>` : ""}
+              ${user.website  ? `<span class="profile-meta-item"><a href="${escapeHtml(user.website)}" target="_blank" rel="noopener">${escapeHtml(user.website)}</a></span>` : ""}
+              <span class="profile-meta-item">Joined ${formatDate(user.createdAt)}</span>
+            </div>
+            <div class="profile-stats">
+              <div class="stat"><span class="stat-num">${projects.length}</span><span class="stat-label">Projects</span></div>
+              <div class="stat"><span class="stat-num">${(user.followers||[]).length}</span><span class="stat-label">Followers</span></div>
+              <div class="stat"><span class="stat-num">${(user.following||[]).length}</span><span class="stat-label">Following</span></div>
+            </div>
+            <div class="profile-actions">${followBtn}${editBtn}</div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>Projects</h2>
+          <span class="section-meta">${projects.length} project${projects.length!==1?"s":""}</span>
+        </div>
+        <div>
+          ${projects.length
+            ? `<div class="projects-grid">${projects.map(p => projectCard(p)).join("")}</div>`
+            : emptyState("No projects uploaded yet.")}
+        </div>`;
+    } catch(e) { c.innerHTML = emptyState("Could not load profile."); }
+  }
+
+  async function toggleFollow(uid) {
+    if (!me) { window.location.href = "login.html"; return; }
+    try {
+      const data = await api("POST", `/follow/${uid}`);
+      const btn = document.getElementById("followBtn");
+      if (btn) btn.textContent = data.following ? "Unfollow" : "Follow";
+      showToast(data.following ? "Following!" : "Unfollowed", "success");
+    } catch(e) { showToast(e.message, "error"); }
+  }
+
+  function openEditModal() {
+    if (!me) return;
+    api("GET", "/me").then(user => {
+      document.getElementById("editName").value     = user.name     || "";
+      document.getElementById("editBio").value      = user.bio      || "";
+      document.getElementById("editLocation").value = user.location || "";
+      document.getElementById("editWebsite").value  = user.website  || "";
+      document.getElementById("editModal").classList.add("open");
+      document.body.style.overflow = "hidden";
+    }).catch(()=>{});
+  }
+  function closeEditModal() {
+    document.getElementById("editModal").classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  document.getElementById("editModal").addEventListener("click", e => {
+    if (e.target === document.getElementById("editModal")) closeEditModal();
+  });
+
+  async function saveProfile() {
+    const fd = new FormData();
+    fd.append("name",     document.getElementById("editName").value);
+    fd.append("bio",      document.getElementById("editBio").value);
+    fd.append("location", document.getElementById("editLocation").value);
+    fd.append("website",  document.getElementById("editWebsite").value);
+    const avatarFile = document.getElementById("editAvatar").files[0];
+    if (avatarFile) fd.append("avatar", avatarFile);
+    try {
+      const user = await api("PATCH", "/users/me", fd, true);
+      // Update stored user
+      const stored = getUser();
+      saveAuth(getToken(), { ...stored, name: user.name, avatar: user.avatar });
+      showToast("Profile updated!", "success");
+      closeEditModal();
+      loadProfile();
+      renderNavUser();
+    } catch(e) { showToast(e.message, "error"); }
+  }
+</script>
+</body>
+</html>
